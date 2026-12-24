@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>360PayChecker</title>
+<meta name="claude:search" content="Payroll salary verification tool. Upload a zip or folder of salary register, leave, OT, late, muster, loan and bank files; it recomputes paid days, earned gross, PF, ESI, PT, deductions and net pay and flags differences. Looks like an audit worksheet with a severity-coded flag table. Also called payroll checker or salary register audit.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+ <div class="masthead"><img class="logo-l" src="img/otto-logo.png" alt="OTTO"><p class="company">Otto Clothing Pvt Ltd</p><img class="logo-r" src="img/cb-logo.jpg" alt="C&amp;B Consulting &amp; Beyond"></div>
+ <h1 class="report-title">360PayChecker – Salary Verification</h1>
+ <div class="infobar"><b>Upload the month's payroll folder or zip.</b> Checks: designation and fixed gross, paid days, earned gross, OT, attendance bonus, gross pay, PF, ESI, canteen / late, loan, professional tax, LWF, TDS and NPS (choose how far to verify below).</div>
+ <p class="compare">MR and PR (piece rate) · all sites in one zip · files stay in your browser, nothing is uploaded</p>
+
+ <section class="card" id="up">
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose files">
+   <b>Drop a .zip, files or a folder here</b><div class="mute">All sites in one go: keep each site in its own folder (GRT / Otto Ess / Factory …) inside the zip.</div><div class="mute">Salary register (MR and PR), PCS rate summary, bus, rent, leave, new join, muster, OT, late, salary deduction, suspense / advance / loan, bank list, template, fixation data (CSV)</div>
+   <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="bFiles">Choose files / zip</button><button class="btn sec" id="bDir">Choose folder</button></div>
+  </div>
+  <input type="file" id="fi" multiple class="hide"><input type="file" id="fd" webkitdirectory class="hide">
+ </section>
+
+ <section class="card hide" id="filesCard">
+  <div class="row"><h2 style="margin:0">Detected files</h2><span class="mute" id="fcount"></span><span class="sp"></span><button class="btn sec" id="bClear">Clear</button></div>
+  <div class="scroll"><table><thead><tr><th>File</th><th>Treated as</th><th class="n">Size</th></tr></thead><tbody id="ftb"></tbody></table></div>
+  <div class="row cfg" style="margin-top:12px">
+   <label>Verify wage type<select id="cW"><option value="mr" selected>MR only (month rate)</option><option value="all">MR + PR</option><option value="pr">PR only (piece rate)</option></select></label>
+   <label>Verify up to<select id="cS"><option value="net" selected>Net pay and bank list (full)</option><option value="total">Total deduction</option><option value="nps">NPS and other deductions</option><option value="lwf">LWF and TDS</option><option value="pt">Professional tax</option><option value="loan">Loan / advance</option><option value="canteen">Canteen / late</option><option value="esi">ESI</option><option value="pf">PF</option><option value="gross">Gross pay</option></select></label>
+   <label>LWF deducted this month?<select id="cLw"><option value="0">No</option><option value="1">Yes (year end)</option></select></label>
+   <label>LWF amount ₹ per employee<input type="number" id="cLa" value="0"></label>
+   <label>Working days (blank = auto per site)<input type="number" id="cWd" placeholder="auto"></label>
+   <label>MR attendance bonus ₹ (blank = auto)<input type="number" id="cB" placeholder="auto"></label>
+   <label>PT slab<select id="cPT"><option value="auto" selected>Auto (GRT by name; others best fit per site)</option><option value="grt">Always GRT</option><option value="other">Always other sites</option><option value="rev">Always other sites – revised</option></select></label>
+   <label>PT basis<select id="cPB"><option value="efg" selected>Earned fixed gross</option><option value="auto">Auto (best fit per site)</option><option value="gpot">Gross pay − OT</option></select></label>
+   <label>Holidays this month (dd/mm)<input type="text" id="cH" placeholder="8/11, 9/11  (blank = muster H)" style="width:190px"></label>
+   <label>Holiday pay rule<select id="cHr"><option value="both" selected>Present before / after + long absence</option><option value="sandwich">Present before / after only</option><option value="long">Long absence only</option><option value="none">Always paid</option></select></label>
+   <label>Long absence days (no holiday)<input type="number" id="cL" value="14"></label>
+   <label>OT / late exempt above FG ₹<input type="number" id="cO" value="21000"></label>
+   <label>OT / late above that<select id="cOm"><option value="auto" selected>Auto (follow register, per site)</option><option value="on">No OT, no late deduction</option><option value="off">OT paid, late deducted (no ceiling)</option></select></label>
+   <span class="sp"></span><button class="btn" id="bRun">Verify salary</button>
+  </div>
+  <details id="prD" open style="margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">Piece rate (PR) verification</summary>
+   <div id="prReady" style="margin-top:8px"></div>
+   <p class="mute" style="margin:8px 0">How PR pay is checked: <b>Excess</b> = PCS amount (Total Rate (Rounding)) − earned fixed gross. OT is paid out of the excess (OT ≤ excess). <b>Balance</b> = excess − OT + bus + rent, split <b>production incentive / performance bonus</b> below. If PCS is lower than the salary, the grade salary in the PCS summary must cover the shortfall. PR paid days are taken from the register (not recounted from the leave report). PF, ESI, PT, deductions and net pay follow the MR rules.</p>
+   <div class="row cfg">
+    <label>Production incentive %<input type="number" id="cPi" value="60"></label>
+    <label>Performance bonus %<input type="number" id="cPb" value="40"></label>
+    <label>PCS compared with<select id="cPbase"><option value="efg">Earned fixed gross (paid days)</option><option value="fg">Fixed gross (full month)</option></select></label>
+    <label>PR OT rate on<select id="cPotb"><option value="auto" selected>Auto (best fit)</option><option value="fb">Fixed basic</option><option value="fg">Fixed gross</option></select></label>
+    <label>PR OT rate × (÷ 26 ÷ 8)<input type="number" id="cPot" value="2"></label>
+    <label>PR attendance bonus ₹ (blank = auto)<input type="number" id="cPbn" placeholder="auto"></label>
+    <label>PR: no bonus if grade salary ≥ ₹<input type="number" id="cPbs" value="1000"></label>
+   </div>
+   <details id="grD" style="margin-top:10px"><summary style="cursor:pointer;font-weight:500">Grade salary table (editable)</summary>
+    <table id="grT" style="max-width:360px;margin-top:8px"></table>
+    <div class="row" style="margin-top:8px"><button class="btn sec" id="grAdd">Add grade</button><button class="btn sec" id="grR">Reset to default</button><span class="mute">Saved in this browser. PR fixed gross must be one of these.</span></div></details>
+  </details>
+  <details id="ptD" style="margin-top:12px"><summary style="cursor:pointer;font-weight:500">Professional tax slabs (editable)</summary>
+   <div class="row" style="align-items:flex-start;margin-top:10px;gap:24px"><div><b>GRT</b><table id="ptG"></table></div><div><b>Other sites</b><table id="ptO"></table></div><div><b>Other sites – revised</b><table id="ptV"></table></div></div>
+   <div class="row" style="margin-top:8px"><button class="btn sec" id="ptR">Reset to default</button><span class="mute">PT base is earned fixed gross or gross pay − OT (see PT basis). Last row applies above the previous limit.</span></div></details>
+  <p class="mute" id="status" role="status" style="margin:8px 0 0"></p>
+ </section>
+
+ <div id="res" class="hide">
+  <section class="card"><div class="row"><h2 style="margin:0" id="rtitle"></h2><span class="sp"></span><button class="btn" id="bX">Download Excel report</button><button class="btn sec" id="bP">PDF</button><button class="btn sec" id="bT">PowerPoint</button></div>
+   <div class="kpis" id="kpis" style="margin-top:12px"></div><div id="miss" style="margin-top:12px"></div></section>
+  <section class="card hide" id="prCard"><div class="row"><h2 style="margin:0">Piece rate (PR) summary</h2><span class="sp"></span><button class="btn sec" id="prOnly">Show PR flags</button></div><div class="kpis" id="prK" style="margin-top:12px"></div><p class="mute" id="prNote" style="margin:8px 0 0"></p></section>
+  <section class="card"><h2>Site summary</h2><div class="scroll"><table><thead><tr><th>Site</th><th class="n">Employees</th><th class="n">PR</th><th class="n">Clean</th><th class="n">To check</th><th class="n">Critical</th><th class="n">Review</th><th class="n">Explained</th><th class="n">Info</th><th class="n">Gross pay ₹</th><th class="n">Net pay ₹</th><th>PT rule (register match)</th></tr></thead><tbody id="sites"></tbody></table></div><p class="mute" style="margin:8px 0 0">Click a site to show only its flags.</p></section>
+  <section class="card"><h2>Section scorecard</h2><div class="scroll"><table><thead><tr><th>Section</th><th class="n">Checked</th><th class="n">Matched</th><th class="n">Explained</th><th class="n">Review</th><th class="n">Critical</th><th>Spread</th></tr></thead><tbody id="sc"></tbody></table></div></section>
+  <section class="card"><div class="row"><h2 style="margin:0">Flags</h2><select id="fSev" aria-label="Severity"><option value="act">Needs action</option><option value="critical">Critical</option><option value="review">Review</option><option value="explained">Explained</option><option value="info">Info</option><option value="all">All</option></select><select id="fChk" aria-label="Check"></select><select id="fSite" aria-label="Site"></select><select id="fWage" aria-label="Wage type"><option value="">MR + PR</option><option>MR</option><option>PR</option></select><select id="fUnit" aria-label="Unit"></select><input type="text" id="fQ" placeholder="Search code, name, text" aria-label="Search"><span class="mute" id="fN"></span></div>
+   <div class="scroll" style="margin-top:10px;max-height:560px"><table><thead><tr><th>Code</th><th>Name</th><th>Site</th><th>Unit</th><th>Check</th><th>Severity</th><th class="n">Register</th><th class="n">Verified</th><th class="n">Diff</th><th>Why</th></tr></thead><tbody id="fb"></tbody></table></div></section>
+  <section class="card hide" id="drillC"><div class="row"><h2 style="margin:0" id="dT"></h2><span class="sp"></span><button class="btn sec" id="dX">Close</button></div><div class="drill" id="dB" style="margin-top:10px"></div></section>
+ </div>
+ <p class="foot">Prepared by C&amp;B Consulting &amp; Beyond for Otto Clothing Pvt Ltd · 360PayChecker · <b>version 24 Dec 2026</b></p>
+</div>
+<script src="js/logos.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/report.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
